@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PAC-MAN BOGOTÁ 🟡 Arcade 80s</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg-dark:     #0a0a1a;
+      --neon-yellow: #ffe600;
+      --neon-cyan:   #00e5ff;
+      --neon-pink:   #ff2d78;
+      --neon-blue:   #3d5afe;
+      --text-main:   #ffffff;
+      --text-dim:    #8888aa;
+      --font-pixel:  'Press Start 2P', monospace;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: var(--bg-dark);
+      font-family: var(--font-pixel);
+      color: var(--text-main);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    .game-header {
+      background: linear-gradient(90deg, #000010, #0d0d2b, #000010);
+      border-bottom: 2px solid var(--neon-cyan);
+      padding: 10px 0;
+    }
+    .game-title {
+      font-size: clamp(14px, 3vw, 24px);
+      color: var(--neon-yellow);
+      text-shadow: 0 0 10px var(--neon-yellow), 0 0 30px #ff980050;
+      letter-spacing: 3px;
+    }
+    .game-subtitle {
+      font-size: clamp(6px, 1.2vw, 9px);
+      color: var(--neon-cyan);
+      letter-spacing: 2px;
+      margin-top: 4px;
+    }
+    .hud-box {
+      background: rgba(0,229,255,0.05);
+      border: 1px solid var(--neon-cyan);
+      border-radius: 6px;
+      padding: 8px 14px;
+      text-align: center;
+    }
+    .hud-label { font-size: 7px; color: var(--text-dim); letter-spacing: 2px; margin-bottom: 4px; }
+    .hud-value { font-size: clamp(10px,2vw,16px); color: var(--neon-yellow); text-shadow: 0 0 8px var(--neon-yellow); }
+    .arcade-wrapper { display: flex; justify-content: center; align-items: flex-start; padding: 16px 0; }
+    .arcade-cabinet {
+      position: relative;
+      border: 3px solid var(--neon-cyan);
+      border-radius: 8px;
+      box-shadow: 0 0 20px var(--neon-cyan), 0 0 60px rgba(0,229,255,0.15), inset 0 0 30px rgba(0,0,0,0.8);
+      background: #000;
+    }
+    #gameCanvas { display: block; border-radius: 6px; }
+    .game-overlay {
+      position: absolute; inset: 0;
+      background: rgba(0,0,0,0.88);
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      border-radius: 6px; z-index: 10;
+      text-align: center; padding: 20px;
+    }
+    .overlay-title {
+      font-size: clamp(16px,4vw,28px);
+      color: var(--neon-yellow);
+      text-shadow: 0 0 12px var(--neon-yellow);
+      margin-bottom: 12px;
+      animation: blink 1s step-end infinite;
+    }
+    .overlay-sub { font-size: clamp(7px,1.5vw,10px); color: var(--neon-cyan); margin-bottom: 24px; line-height: 2; white-space: pre-line; }
+    .btn-arcade {
+      font-family: var(--font-pixel); font-size: clamp(8px,1.5vw,11px);
+      background: var(--neon-yellow); color: #000; border: none;
+      padding: 12px 28px; border-radius: 4px; cursor: pointer;
+      letter-spacing: 2px; box-shadow: 0 0 14px var(--neon-yellow);
+      transition: transform 0.1s, box-shadow 0.1s;
+    }
+    .btn-arcade:hover { transform: scale(1.05); box-shadow: 0 0 24px var(--neon-yellow); }
+    .btn-arcade:active { transform: scale(0.97); }
+    .controls-panel {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 8px; padding: 16px;
+      font-size: 7px; color: var(--text-dim); line-height: 2.5;
+    }
+    .key-badge {
+      display: inline-block;
+      background: rgba(0,229,255,0.12); border: 1px solid var(--neon-cyan);
+      color: var(--neon-cyan); border-radius: 3px;
+      padding: 1px 6px; margin: 0 2px; font-size: 7px;
+    }
+    .info-card {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(61,90,254,0.4);
+      border-radius: 8px; padding: 16px 20px;
+      font-size: 7px; line-height: 2.2; color: var(--text-dim);
+    }
+    .info-card .tag { color: var(--neon-cyan); font-size: 7px; letter-spacing: 2px; display: block; margin-bottom: 8px; }
+    .game-footer { border-top: 1px solid rgba(255,255,255,0.07); padding: 14px 0; font-size: 6px; color: var(--text-dim); letter-spacing: 1px; }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+    .lives-icon {
+      display: inline-block; width: 14px; height: 14px;
+      background: var(--neon-yellow);
+      clip-path: polygon(50% 0%,100% 0%,100% 100%,50% 100%,0% 70%,0% 30%);
+      margin: 0 2px; filter: drop-shadow(0 0 4px var(--neon-yellow));
+    }
+    .touch-controls { display: none; }
+    @media (max-width: 768px) {
+      .touch-controls {
+        display: grid;
+        grid-template-columns: repeat(3, 56px);
+        grid-template-rows: repeat(3, 56px);
+        gap: 6px; margin: 12px auto; width: fit-content;
+      }
+      .touch-btn {
+        background: rgba(0,229,255,0.12); border: 1px solid var(--neon-cyan);
+        border-radius: 6px; color: var(--neon-cyan);
+        font-family: var(--font-pixel); font-size: 20px;
+        display: flex; align-items: center; justify-content: center;
+        cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent;
+      }
+      .touch-btn:active { background: rgba(0,229,255,0.3); }
+      .touch-btn.center { background: transparent; border-color: transparent; }
+    }
+  </style>
+</head>
+<body>
+
+<header class="game-header">
+  <div class="container-fluid">
+    <div class="row align-items-center gy-2">
+      <div class="col-12 col-md-4 text-center text-md-start">
+        <div class="game-title">PAC-MAN BOGOTÁ</div>
+        <div class="game-subtitle">▶ ARCADE EDITION · 1980s STYLE</div>
+      </div>
+      <div class="col-12 col-md-8">
+        <div class="row justify-content-center justify-content-md-end gx-2 gy-1">
+          <div class="col-auto"><div class="hud-box"><div class="hud-label">SCORE</div><div class="hud-value" id="scoreDisplay">0</div></div></div>
+          <div class="col-auto"><div class="hud-box"><div class="hud-label">HI-SCORE</div><div class="hud-value" id="hiScoreDisplay">0</div></div></div>
+          <div class="col-auto"><div class="hud-box"><div class="hud-label">NIVEL</div><div class="hud-value" id="levelDisplay">1</div></div></div>
+          <div class="col-auto"><div class="hud-box"><div class="hud-label">VIDAS</div><div id="livesDisplay" class="hud-value"></div></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="container-fluid py-2">
+  <div class="row justify-content-center gx-3 gy-3">
+
+    <div class="col-12 col-lg-auto arcade-wrapper">
+      <div class="arcade-cabinet">
+        <canvas id="gameCanvas"></canvas>
+        <div class="game-overlay" id="overlay">
+          <div class="overlay-title" id="overlayTitle">PAC-MAN</div>
+          <div class="overlay-sub" id="overlaySub">🟡 Bogotá Devs Edition
+¡Come los puntos, huye de los fantasmas!
+Power-Up: vuelve los fantasmas vulnerables</div>
+          <button class="btn-arcade" id="startBtn" onclick="startGame()">▶ INICIAR JUEGO</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-lg-3 d-flex flex-column gap-3">
+      <div class="controls-panel">
+        <div style="color:var(--neon-cyan);font-size:7px;letter-spacing:2px;margin-bottom:10px;">⌨ CONTROLES</div>
+        <div><span class="key-badge">↑</span> Mover arriba</div>
+        <div><span class="key-badge">↓</span> Mover abajo</div>
+        <div><span class="key-badge">←</span> Mover izquierda</div>
+        <div><span class="key-badge">→</span> Mover derecha</div>
+        <div><span class="key-badge">P</span> Pausar juego</div>
+        <div><span class="key-badge">R</span> Reiniciar</div>
+      </div>
+      <div class="info-card">
+        <span class="tag">📋 REGLAS</span>
+        <div>🟡 Come TODOS los puntos para ganar</div>
+        <div>⚡ Power-Up = fantasmas vulnerables</div>
+        <div>👻 Azul = puedes comerlo (+200 pts)</div>
+        <div>❌ Colores = te mata</div>
+        <div>💛 3 vidas para completar el nivel</div>
+      </div>
+      <div class="info-card">
+        <span class="tag">🏆 PUNTOS</span>
+        <div>Punto pequeño &nbsp;= 10 pts</div>
+        <div>Power-Up &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= 50 pts</div>
+        <div>Fantasma comido = 200 pts</div>
+        <div>Nivel completado = +500 pts</div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="touch-controls" id="touchControls">
+    <div></div>
+    <button class="touch-btn" id="btnUp">▲</button>
+    <div></div>
+    <button class="touch-btn" id="btnLeft">◀</button>
+    <div class="touch-btn center"></div>
+    <button class="touch-btn" id="btnRight">▶</button>
+    <div></div>
+    <button class="touch-btn" id="btnDown">▼</button>
+    <div></div>
+  </div>
+</main>
+
+<footer class="game-footer text-center">
+  <div class="container">DESARROLLADO POR BOGOTÁ DEVS TEAM · PAC-MAN STYLE © 1980 NAMCO · HOMENAJE EDUCATIVO</div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+// ================================================================
+//  PAC-MAN BOGOTÁ — Motor corregido
+//
+//  CORRECCIONES APLICADAS:
+//  ① Pac-Man: movimiento basado en celdas discretas con interpolación
+//     suave. La detección de colisión ocurre ANTES de mover, usando
+//     la celda destino real. Elimina el atravesado de paredes.
+//  ② Fantasmas: sistema de salida por fases (bouncing dentro de la
+//     jaula → subir hasta la puerta → cruzar la puerta → libre).
+//     isWalkableForGhost permite GATE y HOME para que puedan salir.
+//     chooseDirection se llama solo cuando el fantasma está centrado
+//     en una celda (±2 px), evitando que se quede paralizado.
+// ================================================================
+
+// ───────────────────────────────────────────────
+// 1. CONSTANTES
+// ───────────────────────────────────────────────
+const TILE = 28;   // píxeles por celda
+const COLS = 20;
+const ROWS = 22;
+
+// Identificadores de tile
+const T = { WALL:0, DOT:1, POWER:2, EMPTY:3, GATE:4, HOME:5 };
+
+// ───────────────────────────────────────────────
+// 2. MAPA DEL LABERINTO
+//    Corregido: fila 10 (túnel) tiene paredes en cols 0 y 19
+//    para que el wrap lateral funcione correctamente.
+//    La jaula (filas 9-11, cols 7-12) usa HOME(5) y GATE(4).
+// ───────────────────────────────────────────────
+const MAP_TEMPLATE = [
+  [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0], // fila 0
+  [0,1,1,1,1,1,1,1,1,0,0,1,1,1,1,1,1,1,1,0], // fila 1
+  [0,2,0,0,1,0,0,0,1,0,0,1,0,0,0,1,0,0,2,0], // fila 2
+  [0,1,0,0,1,0,0,0,1,0,0,1,0,0,0,1,0,0,1,0], // fila 3
+  [0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0], // fila 4
+  [0,1,0,0,1,0,1,0,0,0,0,0,0,1,0,1,0,0,1,0], // fila 5
+  [0,1,1,1,1,0,1,1,1,0,0,1,1,1,0,1,1,1,1,0], // fila 6
+  [0,0,0,0,1,0,0,0,3,0,0,3,0,0,0,1,0,0,0,0], // fila 7
+  [0,0,0,0,1,0,3,3,3,3,3,3,3,3,0,1,0,0,0,0], // fila 8
+  [0,0,0,0,1,0,3,0,4,4,4,4,0,3,0,1,0,0,0,0], // fila 9  ← puerta (4) en cols 8-11
+  [3,3,3,3,3,3,3,0,5,5,5,5,0,3,3,3,3,3,3,3], // fila 10 ← túnel; interior (5) en cols 8-11
+  [0,0,0,0,1,0,3,0,5,5,5,5,0,3,0,1,0,0,0,0], // fila 11 ← interior jaula
+  [0,0,0,0,1,0,3,3,3,3,3,3,3,3,0,1,0,0,0,0], // fila 12
+  [0,0,0,0,1,0,3,0,0,0,0,0,0,3,0,1,0,0,0,0], // fila 13
+  [0,1,1,1,1,1,1,1,1,0,0,1,1,1,1,1,1,1,1,0], // fila 14
+  [0,1,0,0,1,0,0,0,1,0,0,1,0,0,0,1,0,0,1,0], // fila 15
+  [0,2,1,0,1,1,1,1,1,3,3,1,1,1,1,1,0,1,2,0], // fila 16
+  [0,0,1,0,1,0,1,0,0,0,0,0,0,1,0,1,0,1,0,0], // fila 17
+  [0,1,1,1,1,0,1,1,1,0,0,1,1,1,0,1,1,1,1,0], // fila 18
+  [0,1,0,0,0,0,0,0,1,0,0,1,0,0,0,0,0,0,1,0], // fila 19
+  [0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0], // fila 20
+  [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0], // fila 21
+];
+
+// Posición de Pac-Man al inicio / tras morir
+const PAC_START = { col: 9, row: 16 };
+
+// Datos de los 4 fantasmas: color, col/row inicial dentro de la jaula, delay de salida
+const GHOST_DATA = [
+  { color: '#ff2d78', col: 9,  row: 10, delay: 30  }, // Blinky  – sale casi de inmediato
+  { color: '#ffb8ff', col: 10, row: 10, delay: 150 }, // Pinky
+  { color: '#00e5ff', col: 9,  row: 11, delay: 270 }, // Inky
+  { color: '#ffb852', col: 10, row: 11, delay: 390 }, // Clyde
+];
+
+// ───────────────────────────────────────────────
+// 3. UTILIDADES DEL MAPA
+// ───────────────────────────────────────────────
+
+/** Clona el mapa para cada partida (no modificar el template) */
+function cloneMap() {
+  return MAP_TEMPLATE.map(r => [...r]);
+}
+
+/**
+ * canPacMove — Pac-Man puede pisar: DOT, POWER, EMPTY
+ * NO puede pisar: WALL, GATE, HOME
+ */
+function canPacMove(row, col) {
+  if (row < 0 || row >= ROWS) return false;
+  // wrap horizontal
+  col = ((col % COLS) + COLS) % COLS;
+  const t = map[row][col];
+  return t === T.DOT || t === T.POWER || t === T.EMPTY;
+}
+
+/**
+ * canGhostMove — fantasmas pueden pisar todo EXCEPTO WALL
+ * Pueden cruzar GATE y HOME (necesario para salir de la jaula)
+ */
+function canGhostMove(row, col) {
+  if (row < 0 || row >= ROWS) return false;
+  col = ((col % COLS) + COLS) % COLS;
+  return map[row][col] !== T.WALL;
+}
+
+/** Distancia Manhattan entre dos celdas */
+function mdist(c1, r1, c2, r2) {
+  return Math.abs(c1 - c2) + Math.abs(r1 - r2);
+}
+
+// ───────────────────────────────────────────────
+// 4. CLASE PAC-MAN
+//
+//  CORRECCIÓN CLAVE: movimiento tile-by-tile con interpolación.
+//  Pac-Man siempre se mueve entre el centro de una celda y el
+//  centro de la siguiente. La colisión se valida ANTES de
+//  iniciar el movimiento hacia la celda destino.
+//  Esto elimina completamente el atravesado de paredes.
+// ───────────────────────────────────────────────
+class Pacman {
+  constructor() { this.reset(); }
+
+  reset() {
+    this.col      = PAC_START.col;
+    this.row      = PAC_START.row;
+    // posición en píxeles (centro de la celda)
+    this.px       = this.col * TILE + TILE / 2;
+    this.py       = this.row * TILE + TILE / 2;
+    // celda destino actual (inicialmente la misma)
+    this.tCol     = this.col;
+    this.tRow     = this.row;
+    this.moving   = false;         // ¿está en transición entre celdas?
+    this.dir      = { x: 0, y: 0 };
+    this.nextDir  = { x: 1, y: 0 }; // quiere ir a la derecha
+    this.speed    = 3.5;           // px por frame
+    this.mouth    = 0.25;
+    this.mouthDir = 1;
+    this.alive    = true;
+  }
+
+  update() {
+    if (!this.alive) return;
+
+    // Animar boca
+    this.mouth += 0.06 * this.mouthDir;
+    if (this.mouth > 0.45) this.mouthDir = -1;
+    if (this.mouth < 0.02) this.mouthDir =  1;
+
+    if (this.moving) {
+      // ── En tránsito hacia celda destino ──
+      const tx = this.tCol * TILE + TILE / 2;
+      const ty = this.tRow * TILE + TILE / 2;
+      const dx = tx - this.px;
+      const dy = ty - this.py;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+
+      if (dist <= this.speed) {
+        // Llegó al centro de la celda destino: snap exacto
+        this.px   = tx;
+        this.py   = ty;
+        this.col  = this.tCol;
+        this.row  = this.tRow;
+        this.moving = false;
+        // Wrap del túnel
+        if (this.col < 0)     this.col = COLS - 1;
+        if (this.col >= COLS) this.col = 0;
+        this.tCol = this.col;
+        this.tRow = this.row;
+        this.px   = this.col * TILE + TILE / 2;
+        this.py   = this.row * TILE + TILE / 2;
+      } else {
+        // Avanzar hacia la celda destino
+        this.px += (dx / dist) * this.speed;
+        this.py += (dy / dist) * this.speed;
+      }
+    } else {
+      // ── Centrado en celda: intentar iniciar movimiento ──
+
+      // Primero intentar con nextDir (cambio de dirección solicitado)
+      const nc = this.col + this.nextDir.x;
+      const nr = this.row + this.nextDir.y;
+      if (canPacMove(nr, nc)) {
+        this.dir    = { ...this.nextDir };
+        this.tCol   = nc;
+        this.tRow   = nr;
+        this.moving = true;
+      } else {
+        // Si nextDir está bloqueada, continuar en la dirección actual
+        const cc = this.col + this.dir.x;
+        const cr = this.row + this.dir.y;
+        if (canPacMove(cr, cc)) {
+          this.tCol   = cc;
+          this.tRow   = cr;
+          this.moving = true;
+        }
+        // Si ambas bloqueadas: Pac-Man se queda quieto en la celda
+      }
+    }
+  }
+
+  draw(ctx) {
+    if (!this.alive) return;
+    let angle = 0;
+    if (this.dir.x ===  1) angle = 0;
+    if (this.dir.x === -1) angle = Math.PI;
+    if (this.dir.y === -1) angle = -Math.PI / 2;
+    if (this.dir.y ===  1) angle =  Math.PI / 2;
+
+    ctx.save();
+    ctx.translate(this.px, this.py);
+    ctx.rotate(angle);
+    ctx.shadowColor = '#ffe600';
+    ctx.shadowBlur  = 14;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, 11, this.mouth * Math.PI, (2 - this.mouth) * Math.PI);
+    ctx.closePath();
+    ctx.fillStyle = '#ffe600';
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+// ───────────────────────────────────────────────
+// 5. CLASE GHOST
+//
+//  CORRECCIÓN CLAVE: sistema de salida por fases.
+//
+//  FASE 0 — WAITING: rebota verticalmente dentro de la jaula
+//           hasta que se cumple el delay.
+//  FASE 1 — EXITING: sube hacia la celda de la puerta (fila 9,
+//           col 9 o 10) y de ahí sube a fila 8 (ya fuera).
+//  FASE 2 — FREE: movimiento libre de persecución/huida.
+//
+//  El movimiento también es tile-by-tile para evitar que los
+//  fantasmas se atasquen en las paredes.
+// ───────────────────────────────────────────────
+class Ghost {
+  constructor(data) {
+    this.color    = data.color;
+    this.homeCol  = data.col;
+    this.homeRow  = data.row;
+    this.delay    = data.delay;
+    this.reset();
+  }
+
+  reset() {
+    this.col     = this.homeCol;
+    this.row     = this.homeRow;
+    this.px      = this.col * TILE + TILE / 2;
+    this.py      = this.row * TILE + TILE / 2;
+    this.tCol    = this.col;
+    this.tRow    = this.row;
+    this.moving  = false;
+    this.dir     = { x: 0, y: -1 };
+    this.speed   = 2.2;
+    this.scared  = false;
+    this.dead    = false;
+    this.phase   = 0;           // 0=waiting, 1=exiting, 2=free
+    this.frames  = 0;           // contador para el delay
+    this.bounce  = 1;           // dirección del rebote (1=abajo, -1=arriba)
+  }
+
+  update(pacman) {
+    this.frames++;
+
+    // ── FASE 0: WAITING — rebote hasta que llega el delay ──
+    if (this.phase === 0) {
+      if (this.frames >= this.delay) {
+        // Iniciar salida: moverse al centro de la jaula (col 9, fila 10)
+        this.phase = 1;
+        this.tCol  = 9;
+        this.tRow  = 10;
+        this.moving = true;
+      } else {
+        // Rebote vertical suave dentro de la jaula
+        this.py += this.bounce * 0.8;
+        if (this.py > this.homeRow * TILE + TILE / 2 + 4) this.bounce = -1;
+        if (this.py < this.homeRow * TILE + TILE / 2 - 4) this.bounce =  1;
+        return;
+      }
+    }
+
+    // ── FASE 1: EXITING — recorrido fijo hasta salir ──
+    if (this.phase === 1) {
+      this._moveTo(this.tCol, this.tRow);
+
+      if (!this.moving) {
+        // ¿Llegó al waypoint actual?
+        if (this.row === 10 && this.col === 9) {
+          // Paso 1 conseguido: ahora subir a fila 9 (puerta)
+          this.tRow = 9; this.tCol = 9; this.moving = true;
+        } else if (this.row === 9) {
+          // Paso 2: subir a fila 8 (ya fuera de la jaula)
+          this.tRow = 8; this.tCol = 9; this.moving = true;
+        } else if (this.row === 8) {
+          // ¡Salió! Pasar a modo libre
+          this.phase = 2;
+        }
+      }
+      return;
+    }
+
+    // ── FASE 2: FREE — movimiento normal ──
+    if (this.dead) {
+      // Muerto: volver a la jaula a máxima velocidad
+      this.speed = 4.5;
+      this._moveTo(this.tCol, this.tRow);
+      if (!this.moving) {
+        if (this.row === 8 && this.col === 9) { this.tRow = 9; this.moving = true; }
+        else if (this.row === 9)              { this.tRow = 10; this.moving = true; }
+        else if (this.row === 10 && this.col === 9) {
+          this.tCol = this.homeCol; this.tRow = this.homeRow; this.moving = true;
+        } else if (this.row === this.homeRow && this.col === this.homeCol) {
+          // Llegó a casa: se regenera
+          this.dead = false; this.scared = false; this.speed = 2.2;
+          this.phase = 0; this.frames = 0;
+        }
+      }
+      return;
+    }
+
+    // Movimiento libre: en cada celda elegir dirección
+    this._moveTo(this.tCol, this.tRow);
+    if (!this.moving) {
+      this._chooseDir(pacman);
+    }
+  }
+
+  /**
+   * _moveTo — interpola hacia (tc, tr) píxel a píxel.
+   * Cuando llega, moving queda en false.
+   */
+  _moveTo(tc, tr) {
+    const tx = tc * TILE + TILE / 2;
+    const ty = tr * TILE + TILE / 2;
+    const dx = tx - this.px;
+    const dy = ty - this.py;
+    const d  = Math.sqrt(dx * dx + dy * dy);
+
+    if (d <= this.speed) {
+      this.px  = tx; this.py  = ty;
+      this.col = tc; this.row = tr;
+      // Wrap túnel
+      if (this.col < 0)     this.col = COLS - 1;
+      if (this.col >= COLS) this.col = 0;
+      this.tCol  = this.col;
+      this.tRow  = this.row;
+      this.px    = this.col * TILE + TILE / 2;
+      this.py    = this.row * TILE + TILE / 2;
+      this.moving = false;
+    } else {
+      this.px += (dx / d) * this.speed;
+      this.py += (dy / d) * this.speed;
+    }
+  }
+
+  /**
+   * _chooseDir — elige la próxima celda destino cuando está libre.
+   * Persecución al 65 % / aleatoria al 35 %.
+   * No puede girar 180° (anti-oscilación).
+   */
+  _chooseDir(pacman) {
+    const dirs = [
+      { x:  1, y:  0 },
+      { x: -1, y:  0 },
+      { x:  0, y:  1 },
+      { x:  0, y: -1 },
+    ];
+
+    // Filtrar: sin 180° y sin paredes
+    const valid = dirs.filter(d => {
+      if (d.x === -this.dir.x && d.y === -this.dir.y) return false;
+      const nc = ((this.col + d.x) % COLS + COLS) % COLS;
+      const nr = this.row + d.y;
+      return canGhostMove(nr, nc);
+    });
+
+    if (valid.length === 0) {
+      // Atascado: permitir girar 180°
+      const back = dirs.find(d => {
+        const nc = ((this.col + d.x) % COLS + COLS) % COLS;
+        return canGhostMove(this.row + d.y, nc);
+      });
+      if (back) { this.dir = back; this.tCol = this.col + back.x; this.tRow = this.row + back.y; this.moving = true; }
+      return;
+    }
+
+    let chosen;
+    if (Math.random() < 0.65) {
+      // Ordenar por distancia a Pac-Man
+      valid.sort((a, b) => {
+        const da = mdist(this.col + a.x, this.row + a.y, pacman.col, pacman.row);
+        const db = mdist(this.col + b.x, this.row + b.y, pacman.col, pacman.row);
+        return this.scared ? db - da : da - db; // huir o perseguir
+      });
+      chosen = valid[0];
+    } else {
+      chosen = valid[Math.floor(Math.random() * valid.length)];
+    }
+
+    this.dir  = chosen;
+    this.tCol = this.col + chosen.x;
+    this.tRow = this.row + chosen.y;
+    this.moving = true;
+  }
+
+  draw(ctx) {
+    const x = this.px, y = this.py, r = 11;
+    ctx.save();
+
+    let fillColor = this.color;
+    if (this.dead) {
+      fillColor = 'rgba(255,255,255,0.25)';
+    } else if (this.scared) {
+      const blink = powerUpTimer < 120 && Math.floor(powerUpTimer / 20) % 2 === 0;
+      fillColor = blink ? '#ffffff' : '#3d5afe';
+    }
+
+    ctx.shadowColor = fillColor;
+    ctx.shadowBlur  = 12;
+
+    // Cuerpo
+    ctx.beginPath();
+    ctx.arc(x, y - 2, r, Math.PI, 0, false);
+    ctx.lineTo(x + r, y + r);
+    const tw = (r * 2) / 4;
+    for (let i = 0; i < 4; i++) {
+      const bx = (x + r) - i * tw;
+      ctx.quadraticCurveTo(bx - tw*0.25, y + r + 5, bx - tw*0.5, y + r);
+      ctx.quadraticCurveTo(bx - tw*0.75, y + r - 5, bx - tw,     y + r);
+    }
+    ctx.closePath();
+    ctx.fillStyle = fillColor;
+    ctx.fill();
+
+    // Ojos (no si está muerto)
+    if (!this.dead) {
+      [[-4, -4], [4, -4]].forEach(([ox, oy]) => {
+        ctx.beginPath(); ctx.arc(x + ox, y + oy, 3, 0, Math.PI*2);
+        ctx.fillStyle = '#fff'; ctx.fill();
+        ctx.beginPath(); ctx.arc(x + ox + 0.5, y + oy, 1.5, 0, Math.PI*2);
+        ctx.fillStyle = this.scared ? '#fff' : '#000099'; ctx.fill();
+      });
+    }
+    ctx.restore();
+  }
+}
+
+// ───────────────────────────────────────────────
+// 6. ESTADO GLOBAL
+// ───────────────────────────────────────────────
+const canvas = document.getElementById('gameCanvas');
+const ctx    = canvas.getContext('2d');
+canvas.width  = COLS * TILE;   // 560 px
+canvas.height = ROWS * TILE;   // 616 px
+
+let map, pacman, ghosts;
+let score = 0, hiScore = 0, lives = 3, level = 1;
+let dotsLeft = 0, powerUpTimer = 0;
+let gameState = 'IDLE';   // IDLE | PLAYING | PAUSED | DEAD | WIN | GAMEOVER
+let animId, lastTime = 0;
+let dotPulse = 0;
+
+// ───────────────────────────────────────────────
+// 7. INICIALIZACIÓN DE NIVEL
+// ───────────────────────────────────────────────
+function initLevel() {
+  map = cloneMap();
+
+  dotsLeft = 0;
+  for (let r = 0; r < ROWS; r++)
+    for (let c = 0; c < COLS; c++)
+      if (map[r][c] === T.DOT || map[r][c] === T.POWER) dotsLeft++;
+
+  pacman = new Pacman();
+  ghosts = GHOST_DATA.map(d => new Ghost(d));
+
+  powerUpTimer = 0;
+
+  // Escalar velocidad por nivel
+  const lvlBonus = (level - 1) * 0.25;
+  pacman.speed = 3.5 + lvlBonus;
+  ghosts.forEach(g => g.speed = 2.2 + lvlBonus);
+}
+
+// ───────────────────────────────────────────────
+// 8. INICIO / REINICIO
+// ───────────────────────────────────────────────
+function startGame() {
+  score = 0; lives = 3; level = 1;
+  initLevel();
+  gameState = 'PLAYING';
+  hideOverlay();
+  updateHUD();
+  cancelAnimationFrame(animId);
+  lastTime = performance.now();
+  animId = requestAnimationFrame(loop);
+}
+
+// ───────────────────────────────────────────────
+// 9. GAME LOOP
+// ───────────────────────────────────────────────
+function loop(ts) {
+  animId = requestAnimationFrame(loop);
+  if (ts - lastTime < 1000 / 62) return;
+  lastTime = ts;
+
+  if (gameState === 'PLAYING') {
+    updateAll();
+    checkCollisions();
+    renderAll();
+  } else if (gameState === 'IDLE' || gameState === 'PAUSED') {
+    renderAll(); // dibuja el estado estático
+  }
+}
+
+function updateAll() {
+  pacman.update();
+  ghosts.forEach(g => g.update(pacman));
+
+  if (powerUpTimer > 0) {
+    powerUpTimer--;
+    if (powerUpTimer === 0)
+      ghosts.forEach(g => { if (!g.dead) g.scared = false; });
+  }
+}
+
+// ───────────────────────────────────────────────
+// 10. COLISIONES
+// ───────────────────────────────────────────────
+function checkCollisions() {
+  const r = pacman.row, c = pacman.col;
+  if (r < 0 || r >= ROWS) return;
+  const wc = ((c % COLS) + COLS) % COLS;
+
+  // Comer punto
+  if (map[r][wc] === T.DOT) {
+    map[r][wc] = T.EMPTY; score += 10; dotsLeft--; updateHUD();
+  }
+  // Comer power-up
+  else if (map[r][wc] === T.POWER) {
+    map[r][wc] = T.EMPTY; score += 50; dotsLeft--;
+    powerUpTimer = 420;
+    ghosts.forEach(g => { if (g.phase === 2 && !g.dead) g.scared = true; });
+    updateHUD();
+  }
+
+  // Colisión con fantasmas (radio de colisión = 10 px)
+  ghosts.forEach(g => {
+    if (g.phase < 2) return; // aún en la jaula, no colisiona
+    const dx = Math.abs(pacman.px - g.px);
+    const dy = Math.abs(pacman.py - g.py);
+    if (dx < TILE * 0.65 && dy < TILE * 0.65) {
+      if (g.scared && !g.dead) {
+        // Pac-Man se come al fantasma
+        g.dead = true; g.scared = false;
+        g.tCol = 9; g.tRow = 8; // ruta de regreso empieza aquí
+        score += 200; updateHUD();
+      } else if (!g.dead) {
+        loseLife();
+      }
+    }
+  });
+
+  // ¿Ganó el nivel?
+  if (dotsLeft <= 0) winLevel();
+}
+
+function loseLife() {
+  lives--;
+  updateHUD();
+  if (lives <= 0) {
+    gameOver();
+  } else {
+    gameState = 'DEAD';
+    setTimeout(() => {
+      pacman.reset();
+      ghosts.forEach(g => g.reset());
+      powerUpTimer = 0;
+      gameState = 'PLAYING';
+    }, 1200);
+  }
+}
+
+function winLevel() {
+  score += 500; level++; updateHUD();
+  gameState = 'WIN';
+  showOverlay('¡NIVEL SUPERADO! 🎉',
+    `+500 puntos bonus\nScore: ${score}\n\nNivel ${level} comienza...`, null);
+  setTimeout(() => { initLevel(); hideOverlay(); gameState = 'PLAYING'; }, 2500);
+}
+
+function gameOver() {
+  if (score > hiScore) hiScore = score;
+  gameState = 'GAMEOVER'; updateHUD();
+  showOverlay('GAME OVER 💀', `Score final: ${score}\nHi-Score: ${hiScore}`, 'VOLVER A JUGAR');
+}
+
+// ───────────────────────────────────────────────
+// 11. RENDERIZADO
+// ───────────────────────────────────────────────
+function renderAll() {
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  drawMaze();
+  drawDots();
+  ghosts.forEach(g => g.draw(ctx));
+  pacman.draw(ctx);
+}
+
+function drawMaze() {
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const t = map[r][c];
+      const x = c * TILE, y = r * TILE;
+      if (t === T.WALL) {
+        ctx.fillStyle = '#12124a';
+        ctx.fillRect(x, y, TILE, TILE);
+        ctx.strokeStyle = '#3d5afe';
+        ctx.lineWidth = 1.5;
+        ctx.shadowColor = '#3d5afe'; ctx.shadowBlur = 5;
+        ctx.strokeRect(x + 2, y + 2, TILE - 4, TILE - 4);
+        ctx.shadowBlur = 0;
+      }
+      if (t === T.GATE) {
+        ctx.fillStyle = '#ff2d78';
+        ctx.fillRect(x + 3, y + TILE * 0.38, TILE - 6, TILE * 0.24);
+      }
+    }
+  }
+}
+
+function drawDots() {
+  dotPulse += 0.07;
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const t = map[r][c];
+      if (t !== T.DOT && t !== T.POWER) continue;
+      const x = c * TILE + TILE / 2, y = r * TILE + TILE / 2;
+      if (t === T.DOT) {
+        ctx.beginPath(); ctx.arc(x, y, 2.5, 0, Math.PI*2);
+        ctx.fillStyle = '#ffffffcc';
+        ctx.shadowColor = '#fff'; ctx.shadowBlur = 3;
+        ctx.fill(); ctx.shadowBlur = 0;
+      } else {
+        const pr = 5 + Math.sin(dotPulse) * 2;
+        ctx.beginPath(); ctx.arc(x, y, pr, 0, Math.PI*2);
+        ctx.fillStyle = '#ffe600';
+        ctx.shadowColor = '#ffe600'; ctx.shadowBlur = 18;
+        ctx.fill(); ctx.shadowBlur = 0;
+      }
+    }
+  }
+}
+
+// ───────────────────────────────────────────────
+// 12. HUD
+// ───────────────────────────────────────────────
+function updateHUD() {
+  document.getElementById('scoreDisplay').textContent   = score;
+  document.getElementById('hiScoreDisplay').textContent = hiScore;
+  document.getElementById('levelDisplay').textContent   = level;
+  const el = document.getElementById('livesDisplay');
+  el.innerHTML = '';
+  for (let i = 0; i < lives; i++) {
+    const s = document.createElement('span');
+    s.className = 'lives-icon'; el.appendChild(s);
+  }
+}
+
+function showOverlay(title, sub, btnText) {
+  document.getElementById('overlayTitle').textContent = title;
+  document.getElementById('overlaySub').textContent   = sub;
+  const btn = document.getElementById('startBtn');
+  if (btnText) { btn.textContent = btnText; btn.style.display = 'inline-block'; }
+  else { btn.style.display = 'none'; }
+  document.getElementById('overlay').style.display = 'flex';
+}
+
+function hideOverlay() {
+  document.getElementById('overlay').style.display = 'none';
+}
+
+// ───────────────────────────────────────────────
+// 13. CONTROLES TECLADO
+// ───────────────────────────────────────────────
+document.addEventListener('keydown', e => {
+  if (gameState === 'PLAYING' || gameState === 'DEAD') {
+    if (e.key === 'ArrowRight') { pacman.nextDir = { x:1, y:0 }; e.preventDefault(); }
+    if (e.key === 'ArrowLeft')  { pacman.nextDir = { x:-1,y:0 }; e.preventDefault(); }
+    if (e.key === 'ArrowUp')    { pacman.nextDir = { x:0, y:-1}; e.preventDefault(); }
+    if (e.key === 'ArrowDown')  { pacman.nextDir = { x:0, y:1 }; e.preventDefault(); }
+  }
+  if ((e.key === 'p' || e.key === 'P') && gameState === 'PLAYING') {
+    gameState = 'PAUSED';
+    showOverlay('PAUSA ⏸', 'Presiona P para continuar', 'CONTINUAR');
+    document.getElementById('startBtn').onclick = resumeGame;
+  }
+  if ((e.key === 'p' || e.key === 'P') && gameState === 'PAUSED') resumeGame();
+  if ((e.key === 'r' || e.key === 'R') && gameState !== 'IDLE') startGame();
+});
+
+function resumeGame() {
+  hideOverlay(); gameState = 'PLAYING';
+  document.getElementById('startBtn').onclick = startGame;
+}
+
+// ───────────────────────────────────────────────
+// 14. CONTROLES TÁCTILES
+// ───────────────────────────────────────────────
+if (window.innerWidth <= 768)
+  document.getElementById('touchControls').style.display = 'grid';
+
+const touchDirs = { btnUp:{x:0,y:-1}, btnDown:{x:0,y:1}, btnLeft:{x:-1,y:0}, btnRight:{x:1,y:0} };
+Object.entries(touchDirs).forEach(([id, d]) => {
+  const btn = document.getElementById(id);
+  if (!btn) return;
+  btn.addEventListener('touchstart', e => { e.preventDefault(); if (gameState==='PLAYING') pacman.nextDir=d; }, {passive:false});
+  btn.addEventListener('click', () => { if (gameState==='PLAYING') pacman.nextDir=d; });
+});
+
+let tx0=0, ty0=0;
+canvas.addEventListener('touchstart', e => { tx0=e.touches[0].clientX; ty0=e.touches[0].clientY; }, {passive:true});
+canvas.addEventListener('touchend',   e => {
+  const dx=e.changedTouches[0].clientX-tx0, dy=e.changedTouches[0].clientY-ty0;
+  if (Math.abs(dx)>Math.abs(dy)) pacman.nextDir = dx>0?{x:1,y:0}:{x:-1,y:0};
+  else                            pacman.nextDir = dy>0?{x:0,y:1}:{x:0,y:-1};
+}, {passive:true});
+
+// ───────────────────────────────────────────────
+// 15. ARRANQUE INICIAL
+// ───────────────────────────────────────────────
+(function init() {
+  map = cloneMap();
+  updateHUD();
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  drawMaze();
+  drawDots();
+  // Iniciar el loop de render en idle para que el mapa se vea detrás del overlay
+  lastTime = performance.now();
+  animId = requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
